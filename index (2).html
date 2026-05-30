@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>صالة الجيم - نظام إدارة القاعات الرياضية</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<script>tailwind.config={theme:{extend:{fontFamily:{arabic:['Cairo','sans-serif']},colors:{primary:{50:'#f0f9ff',100:'#e0f2fe',200:'#bae6fd',300:'#7dd3fc',400:'#38bdf8',500:'#0ea5e9',600:'#0284c7',700:'#0369a1',800:'#075985',900:'#0c4a6e'}}}}}</script>
+<style>
+*{font-family:'Cairo',sans-serif;box-sizing:border-box}
+::-webkit-scrollbar{width:8px}
+::-webkit-scrollbar-track{background:#f1f5f9;border-radius:10px}
+::-webkit-scrollbar-thumb{background:#cbd5e1;border-radius:10px}
+::-webkit-scrollbar-thumb:hover{background:#94a3b8}
+.modal{animation:fadeIn .2s ease-out}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+.modal>div{animation:slideUp .3s ease-out}
+@keyframes slideUp{from{opacity:0;transform:translateY(20px) scale(.95)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes toastSlide{from{opacity:0;transform:translateY(100%)}to{opacity:1;transform:translateY(0)}}
+.animate-toast{animation:toastSlide .3s ease-out}
+.tab-btn{background-color:#f1f5f9;color:#64748b;transition:all .2s}
+.tab-btn:hover{background-color:#e2e8f0;color:#334155}
+.tab-btn.active{background-color:#0ea5e9;color:white;box-shadow:0 4px 12px rgba(14,165,233,.3)}
+.filter-btn{background-color:#f1f5f9;color:#64748b}
+.filter-btn:hover{background-color:#e2e8f0;color:#334155}
+.filter-btn.active{background-color:#0ea5e9;color:white}
+.member-card,.employee-card{transition:all .2s ease}
+.member-card:hover,.employee-card:hover{transform:translateY(-2px);box-shadow:0 10px 25px -5px rgba(0,0,0,.1)}
+.member-card.status-active{border-right:4px solid #22c55e}
+.member-card.status-expiring{border-right:4px solid #f97316}
+.member-card.status-expired{border-right:4px solid #ef4444}
+.member-card.member-inactive{opacity:.6;filter:grayscale(.5)}
+.member-inactive .status-badge{background-color:#fee2e2!important;color:#dc2626!important}
+.status-badge{padding:4px 12px;border-radius:20px;font-size:12px;font-weight:600}
+.status-badge.active{background-color:#dcfce7;color:#16a34a}
+.status-badge.expiring{background-color:#ffedd5;color:#ea580c}
+.status-badge.expired{background-color:#fee2e2;color:#dc2626}
+.emp-active{background-color:#dcfce7;color:#16a34a}
+.emp-inactive{background-color:#fee2e2;color:#dc2626}
+.search-result-item{padding:12px 16px;border-bottom:1px solid #e5e7eb;cursor:pointer;transition:background-color .2s}
+.search-result-item:hover{background-color:#f9fafb}
+.search-result-item:last-child{border-bottom:none}
+input:focus,select:focus{outline:none}
+input[type="number"]{-moz-appearance:textfield}
+input::-webkit-outer-spin-button,input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.tab-content{display:none}
+.tab-content.active{display:block;animation:fadeIn .3s ease}
+@media print{body *{visibility:hidden}#printArea,#printArea *{visibility:visible}#printArea{position:absolute;left:0;top:0;width:100%;padding:20px;background:white;direction:rtl}}
+</style>
+</head>
+<body class="bg-gray-100 min-h-screen">
+
+<!-- HEADER -->
+<header class="bg-gradient-to-r from-primary-700 to-primary-900 text-white shadow-lg sticky top-0 z-50">
+<div class="container mx-auto px-4 py-4">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-3">
+<div class="bg-white/20 p-2 rounded-xl"><svg class="w-8 h-8" fill="currentColor" viewBox="0 0 24 24"><path d="M20.57 14.86L22 13.43 20.57 12 17 15.57 8.43 7 12 3.43 10.57 2 9.14 3.43 7.71 2 5.57 4.14 4.14 2.71 2.71 4.14l1.43 1.43L2 7.71l1.43 1.43L2 10.57 3.43 12 7 8.43 15.57 17 12 20.57 13.43 22l1.43-1.43L16.29 22l2.14-2.14 1.43 1.43 1.43-1.43-1.43-1.43L22 16.29z"/></svg></div>
+<div><h1 class="text-2xl font-bold">صالة الجيم</h1><p class="text-primary-200 text-sm">نظام إدارة القاعات الرياضية</p></div>
+</div>
+<div class="flex items-center gap-4">
+<div class="text-left bg-white/10 px-4 py-2 rounded-lg"><p class="text-xs text-primary-200">التاريخ</p><p id="currentDate" class="font-bold"></p></div>
+</div>
+</div>
+</div>
+</header>
+
+<!-- TABS -->
+<div class="container mx-auto px-4 pt-6">
+<div class="bg-white rounded-2xl shadow-md p-2 mb-6 overflow-x-auto">
+<div class="flex gap-2 flex-nowrap md:flex-wrap min-w-max md:min-w-0" id="tabsContainer">
+<button onclick="switchTab('dashboard')" class="tab-btn active flex items-center gap-2 px-5 py-3 rounded-xl text-sm font-bold transition whitespace-nowrap" data-tab="dashboard"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>الرئيسية</button>
+<button onclick="switchTab('members')" class="tab-btn flex items-center gap-2 px-5 py-3 rounded-xl text-sm font-bold transition whitespace-nowrap" data-tab="members"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"/></svg>الأعضاء</button>
+<button onclick="switchTab('employees')" class="tab-btn flex items-center gap-2 px-5 py-3 rounded-xl text-sm font-bold transition whitespace-nowrap" data-tab="employees"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v2m4 6h.01M5 20h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>الموظفين</button>
+<button onclick="switchTab('payments')" class="tab-btn flex items-center gap-2 px-5 py-3 rounded-xl text-sm font-bold transition whitespace-nowrap" data-tab="payments"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>المدفوعات</button>
+<button onclick="switchTab('reports')" class="tab-btn flex items-center gap-2 px-5 py-3 rounded-xl text-sm font-bold transition whitespace-nowrap" data-tab="reports"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>التقارير</button>
+<button onclick="switchTab('settings')" class="tab-btn flex items-center gap-2 px-5 py-3 rounded-xl text-sm font-bold transition whitespace-nowrap" data-tab="settings"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>الإعدادات</button>
+</div>
+</div>
+
+<!-- TAB 1: الرئيسية -->
+<div id="tab-dashboard" class="tab-content active">
+<div class="grid grid-cols-2 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+<div class="bg-white rounded-2xl shadow-md p-4 md:p-6 border-r-4 border-primary-500"><div class="flex items-center justify-between"><div><p class="text-gray-500 text-xs md:text-sm">إجمالي الأعضاء</p><p id="totalMembers" class="text-2xl md:text-3xl font-bold text-gray-800">0</p></div><div class="bg-primary-100 p-3 md:p-4 rounded-xl"><svg class="w-6 h-6 md:w-8 md:h-8 text-primary-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"/></svg></div></div></div>
+<div class="bg-white rounded-2xl shadow-md p-4 md:p-6 border-r-4 border-green-500"><div class="flex items-center justify-between"><div><p class="text-gray-500 text-xs md:text-sm">أعضاء نشطون</p><p id="activeMembers" class="text-2xl md:text-3xl font-bold text-green-600">0</p></div><div class="bg-green-100 p-3 md:p-4 rounded-xl"><svg class="w-6 h-6 md:w-8 md:h-8 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg></div></div></div>
+<div class="bg-white rounded-2xl shadow-md p-4 md:p-6 border-r-4 border-orange-500"><div class="flex items-center justify-between"><div><p class="text-gray-500 text-xs md:text-sm">يوشك على الانتهاء</p><p id="expiringMembers" class="text-2xl md:text-3xl font-bold text-orange-500">0</p></div><div class="bg-orange-100 p-3 md:p-4 rounded-xl"><svg class="w-6 h-6 md:w-8 md:h-8 text-orange-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg></div></div></div>
+<div class="bg-white rounded-2xl shadow-md p-4 md:p-6 border-r-4 border-red-500"><div class="flex items-center justify-between"><div><p class="text-gray-500 text-xs md:text-sm">اشتراكات منتهية</p><p id="expiredMembers" class="text-2xl md:text-3xl font-bold text-red-600">0</p></div><div class="bg-red-100 p-3 md:p-4 rounded-xl"><svg class="w-6 h-6 md:w-8 md:h-8 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 14l2-2m0 0l2-2m-2 2l2-2m-2 2l2-2m7-2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg></div></div></div>
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-6">
+<div class="lg:col-span-2 bg-white rounded-2xl shadow-md p-4 md:p-6">
+<h3 class="text-lg font-bold text-gray-800 mb-4">إحصائيات سريعة</h3>
+<div class="grid grid-cols-2 gap-4">
+<div class="bg-gray-50 p-4 rounded-xl"><p class="text-gray-500 text-sm">إجمالي الإيرادات</p><p id="totalRevenue" class="text-xl md:text-2xl font-bold text-green-600">0 دج</p></div>
+<div class="bg-gray-50 p-4 rounded-xl"><p class="text-gray-500 text-sm">إيرادات هذا الشهر</p><p id="monthlyRevenue" class="text-xl md:text-2xl font-bold text-primary-600">0 دج</p></div>
+<div class="bg-gray-50 p-4 rounded-xl"><p class="text-gray-500 text-sm">متوسط الاشتراك</p><p id="avgSubscription" class="text-xl md:text-2xl font-bold text-gray-800">0 دج</p></div>
+<div class="bg-gray-50 p-4 rounded-xl"><p class="text-gray-500 text-sm">أكثر نوع اشتراك</p><p id="mostPopularPlan" class="text-xl md:text-2xl font-bold text-gray-800">-</p></div>
+</div>
+</div>
+<div class="bg-white rounded-2xl shadow-md p-4 md:p-6">
+<h3 class="text-lg font-bold text-gray-800 mb-4">التنبيهات</h3>
+<div id="alertsList" class="space-y-3"></div>
+</div>
+</div>
+
+<div class="bg-white rounded-2xl shadow-md p-4 md:p-6 mb-6">
+<div class="flex flex-col md:flex-row gap-4">
+<div class="flex-1">
+<label class="block text-sm font-bold text-gray-700 mb-2">ابحث عن عضو بالاسم أو الهاتف</label>
+<div class="relative">
+<input type="text" id="searchInput" placeholder="أدخل اسم العضو أو رقم الهاتف..." class="w-full px-6 py-4 text-lg border-2 border-gray-200 rounded-xl focus:border-primary-500 focus:ring-4 focus:ring-primary-100 transition-all bg-gray-50" oninput="searchMembers(this.value)" dir="rtl">
+<svg class="absolute left-4 top-1/2 -translate-y-1/2 w-6 h-6 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+</div>
+</div>
+<div class="flex items-end gap-2">
+<button onclick="openModal('addMemberModal')" class="bg-primary-600 hover:bg-primary-700 text-white px-6 md:px-8 py-4 rounded-xl font-bold text-base md:text-lg transition-all shadow-lg hover:shadow-xl flex items-center gap-2"><svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"/></svg>إضافة عضو</button>
+<button onclick="openModal('paymentModal')" class="bg-green-600 hover:bg-green-700 text-white px-6 md:px-8 py-4 rounded-xl font-bold text-base md:text-lg transition-all shadow-lg hover:shadow-xl flex items-center gap-2"><svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"/></svg>دفع كاش</button>
+</div>
+</div>
+</div>
+
+<div id="searchResults" class="bg-white rounded-2xl shadow-md p-4 md:p-6 mb-6 hidden">
+<h3 class="text-lg font-bold text-gray-800 mb-4">نتائج البحث</h3>
+<div id="searchResultsContent" class="space-y-3"></div>
+</div>
+</div>
+
+<!-- TAB 2: الأعضاء -->
+<div id="tab-members" class="tab-content">
+<div class="bg-white rounded-2xl shadow-md p-4 md:p-6">
+<div class="flex flex-col md:flex-row items-start md:items-center justify-between mb-6 gap-4">
+<h3 class="text-lg font-bold text-gray-800">قائمة الأعضاء <span id="memberCount" class="text-gray-500 text-base"></span></h3>
+<div class="flex gap-2 flex-wrap">
+<button onclick="filterMembers('all')" class="filter-btn active px-4 py-2 rounded-lg text-sm font-medium transition" data-filter="all">الكل</button>
+<button onclick="filterMembers('active')" class="filter-btn px-4 py-2 rounded-lg text-sm font-medium transition" data-filter="active">نشط</button>
+<button onclick="filterMembers('expiring')" class="filter-btn px-4 py-2 rounded-lg text-sm font-medium transition" data-filter="expiring">يوشك</button>
+<button onclick="filterMembers('expired')" class="filter-btn px-4 py-2 rounded-lg text-sm font-medium transition" data-filter="expired">منتهي</button>
+<button onclick="deleteExpiredMembers()" class="bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded-lg text-sm font-medium transition ml-2">حذف المنتهيين</button>
+</div>
+</div>
+<div id="membersList" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+</div>
+</div>
+
+<!-- TAB 3: الموظفين -->
+<div id="tab-employees" class="tab-content">
+<div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+<div class="bg-white rounded-2xl shadow-md p-6 border-r-4 border-primary-500"><div><p class="text-gray-500 text-sm">عدد الموظفين</p><p id="empTotal" class="text-3xl font-bold text-primary-600">0</p></div></div>
+<div class="bg-white rounded-2xl shadow-md p-6 border-r-4 border-green-500"><div><p class="text-gray-500 text-sm">الرواتب الشهرية</p><p id="empTotalSalary" class="text-3xl font-bold text-green-600">0 دج</p></div></div>
+<div class="bg-white rounded-2xl shadow-md p-6 border-r-4 border-orange-500"><div><p class="text-gray-500 text-sm">موظفين نشطين</p><p id="empActive" class="text-3xl font-bold text-orange-500">0</p></div></div>
+</div>
+<div class="bg-white rounded-2xl shadow-md p-6 mb-6">
+<div class="flex flex-col md:flex-row items-start md:items-center justify-between mb-6 gap-4">
+<h3 class="text-lg font-bold text-gray-800">قائمة الموظفين</h3>
+<button onclick="openModal('addEmployeeModal')" class="bg-primary-600 hover:bg-primary-700 text-white px-6 py-3 rounded-xl font-bold text-lg transition-all shadow-lg flex items-center gap-2"><svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"/></svg>إضافة موظف</button>
+</div>
+<div id="employeesList" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+</div>
+</div>
+
+<!-- TAB 4: المدفوعات -->
+<div id="tab-payments" class="tab-content">
+<div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+<div class="bg-white rounded-2xl shadow-md p-6 border-r-4 border-green-500"><div><p class="text-gray-500 text-sm">إجمالي الإيرادات</p><p id="payTotalRevenue" class="text-3xl font-bold text-green-600">0 دج</p></div></div>
+<div class="bg-white rounded-2xl shadow-md p-6 border-r-4 border-primary-500"><div><p class="text-gray-500 text-sm">عدد المدفوعات</p><p id="payTotalCount" class="text-3xl font-bold text-primary-600">0</p></div></div>
+<div class="bg-white rounded-2xl shadow-md p-6 border-r-4 border-orange-500"><div><p class="text-gray-500 text-sm">آخر دفعة</p><p id="payLastAmount" class="text-3xl font-bold text-orange-500">0 دج</p></div></div>
+</div>
+<div class="bg-white rounded-2xl shadow-md p-6">
+<h3 class="text-lg font-bold text-gray-800 mb-4">سجل المدفوعات</h3>
+<div id="paymentsHistory" class="overflow-x-auto"></div>
+</div>
+</div>
+
+<!-- TAB 5: التقارير -->
+<div id="tab-reports" class="tab-content">
+<div class="flex flex-wrap gap-3 mb-6">
+<button onclick="printReport('full')" class="bg-primary-600 hover:bg-primary-700 text-white px-6 py-3 rounded-xl font-bold text-lg transition shadow-lg flex items-center gap-2"><svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>طباعة تقرير كامل</button>
+<button onclick="printReport('members')" class="bg-green-600 hover:bg-green-700 text-white px-6 py-3 rounded-xl font-bold text-lg transition shadow-lg flex items-center gap-2"><svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>تقرير الأعضاء</button>
+<button onclick="printReport('payments')" class="bg-orange-600 hover:bg-orange-700 text-white px-6 py-3 rounded-xl font-bold text-lg transition shadow-lg flex items-center gap-2"><svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>تقرير المدفوعات</button>
+</div>
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+<div class="bg-white rounded-2xl shadow-md p-4 md:p-6"><h3 class="text-lg font-bold text-gray-800 mb-4">توزيع أنواع الاشتراكات</h3><div id="subscriptionChart" class="space-y-4"></div></div>
+<div class="bg-white rounded-2xl shadow-md p-4 md:p-6"><h3 class="text-lg font-bold text-gray-800 mb-4">أعضاء يوشكون على الانتهاء</h3><div id="expiringSoonList" class="space-y-3"></div></div>
+<div class="bg-white rounded-2xl shadow-md p-4 md:p-6"><h3 class="text-lg font-bold text-gray-800 mb-4">حالة الأعضاء</h3><div id="statusChart" class="space-y-4"></div></div>
+<div class="bg-white rounded-2xl shadow-md p-4 md:p-6"><h3 class="text-lg font-bold text-gray-800 mb-4">أعلى المدفوعات</h3><div id="topPayments" class="space-y-3"></div></div>
+</div>
+</div>
+
+<!-- TAB 6: الإعدادات -->
+<div id="tab-settings" class="tab-content">
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+<div class="bg-white rounded-2xl shadow-md p-4 md:p-6">
+<h3 class="text-lg font-bold text-gray-800 mb-4">إعدادات الواتساب</h3>
+<div class="space-y-4">
+<div><label class="block text-sm font-bold text-gray-700 mb-2">رقم الواتساب للإرسال</label><input type="tel" id="settingsWhatsappNumber" class="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:border-primary-500 focus:ring-4 focus:ring-primary-100 transition" placeholder="+213555123456"></div>
+<div class="bg-gray-50 rounded-xl p-4">
+<p class="text-sm font-bold text-gray-700 mb-2">رسائل التذكير التلقائي:</p>
+<ul class="text-sm text-gray-600 space-y-2">
+<li class="flex items-center gap-2"><span class="w-2 h-2 bg-green-500 rounded-full"></span> رسالة ترحيبية فور تأكيد الدفع</li>
+<li class="flex items-center gap-2"><span class="w-2 h-2 bg-orange-500 rounded-full"></span> تذكير قبل 3 أيام من الانتهاء</li>
+<li class="flex items-center gap-2"><span class="w-2 h-2 bg-red-500 rounded-full"></span> تنبيه يوم انتهاء الاشتراك</li>
+</ul>
+</div>
+<button onclick="saveWhatsAppSettings()" class="w-full bg-primary-600 hover:bg-primary-700 text-white py-3 rounded-xl font-bold text-lg transition shadow-lg">حفظ الإعدادات</button>
+</div>
+</div>
+<div class="bg-white rounded-2xl shadow-md p-4 md:p-6">
+<h3 class="text-lg font-bold text-gray-800 mb-4">إدارة البيانات</h3>
+<div class="space-y-4">
+<div class="bg-gray-50 rounded-xl p-4"><p class="text-sm font-bold text-gray-700 mb-1">عدد الأعضاء المحفوظين</p><p id="settingsMemberCount" class="text-2xl font-bold text-gray-800">0</p></div>
+<div class="bg-gray-50 rounded-xl p-4"><p class="text-sm font-bold text-gray-700 mb-1">حجم البيانات</p><p id="settingsDataSize" class="text-2xl font-bold text-gray-800">0 KB</p></div>
+<button onclick="if(confirm('هل أنت متأكد؟ سيتم حذف جميع البيانات!')){localStorage.removeItem('gymMembers');localStorage.removeItem('gymEmployees');location.reload()}" class="w-full bg-red-500 hover:bg-red-600 text-white py-3 rounded-xl font-bold text-lg transition shadow-lg">إعادة تعيين جميع البيانات</button>
+<button onclick="addSampleData();showToast('تمت إضافة بيانات تجريبية')" class="w-full bg-gray-600 hover:bg-gray-700 text-white py-3 rounded-xl font-bold text-lg transition shadow-lg">إضافة بيانات تجريبية</button>
+</div>
+</div>
+</div>
+</div>
+</div>
+
+<!-- MODALS -->
+<div id="addMemberModal" class="modal fixed inset-0 bg-black/50 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+<div class="bg-white rounded-3xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+<div class="p-6 border-b border-gray-100"><div class="flex items-center justify-between"><h3 class="text-xl font-bold text-gray-800">إضافة عضو جديد</h3><button onclick="closeModal('addMemberModal')" class="text-gray-400 hover:text-gray-600 p-2"><svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg></button></div></div>
+<form id="addMemberForm" class="p-6 space-y-4">
+<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+<div><label class="block text-sm font-bold text-gray-700 mb-2">اسم العضو *</label><input type="text" id="memberName" required class="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:border-primary-500 focus:ring-4 focus:ring-primary-100 transition" placeholder="أدخل الاسم الكامل"></div>
+<div><label class="block text-sm font-bold text-gray-700 mb-2">رقم الهاتف *</label><input type="tel" id="memberPhone" required class="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:border-primary-500 focus:ring-4 focus:ring-primary-100 transition" placeholder="0555123456" dir="ltr"></div>
+<div><label class="block text-sm font-bold text-gray-700 mb-2">تاريخ بدء الاشتراك *</label><input type="date" id="subscriptionStart" required class="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:border-primary-500 focus:ring-4 focus:ring-primary-100 transition"></div>
+<div><label class="block text-sm font-bold text-gray-700 mb-2">نوع الاشتراك *</label>
+<select id="subscriptionType" required class="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:border-primary-500 focus:ring-4 focus:ring-primary-100 transition bg-white">
+<option value="">اختر نوع الاشتراك</option><option value="monthly">اشتراك شهري</option><option value="quarterly">اشتراك 3 أشهر</option><option value="semi-annual">اشتراك 6 أشهر</option><option value="annual">اشتراك سنوي</option>
+</select></div>
+<div><label class="block text-sm font-bold text-gray-700 mb-2">المبلغ المدفوع (دج) *</label><input type="number" id="amountPaid" required min="0" class="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:border-primary-500 focus:ring-4 focus:ring-primary-100 transition" placeholder="3000"></div>
+<div><label class="block text-sm font-bold text-gray-700 mb-2">تاريخ الانتهاء</label><input type="date" id="subscriptionEnd" readonly class="w-full px-4 py-3 border-2 border-gray-200 rounded-xl bg-gray-50 text-gray-600"></div>
+</div>
+<div class="flex gap-3 pt-4"><button type="submit" class="flex-1 bg-primary-600 hover:bg-primary-700 text-white py-3 rounded-xl font-bold text-lg transition shadow-lg">حفظ العضو</button><button type="button" onclick="closeModal('addMemberModal')" class="px-6 py-3 border-2 border-gray-200 rounded-xl font-bold text-lg hover:bg-gray-50 transition">إلغاء</button></div>
+</form>
+</div>
+</div>
+
+<div id="paymentModal" class="modal fixed inset-0 bg-black/50 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+<div class="bg-white rounded-3xl shadow-2xl w-full max-w-lg">
+<div class="p-6 border-b border-gray-100"><div class="flex items-center justify-between"><h3 class="text-xl font-bold text-gray-800">تسجيل دفع كاش</h3><button onclick="closeModal('paymentModal')" class="text-gray-400 hover:text-gray-600 p-2"><svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg></button></div></div>
+<form id="paymentForm" class="p-6 space-y-4">
+<div><label class="block text-sm font-bold text-gray-700 mb-2">بحث عن العضو *</label><input type="text" id="paymentSearchInput" required class="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:border-primary-500 focus:ring-4 focus:ring-primary-100 transition" placeholder="أدخل اسم أو هاتف العضو" oninput="searchForPayment(this.value)"><div id="paymentSearchResults" class="mt-2 max-h-40 overflow-y-auto hidden bg-white border border-gray-200 rounded-xl"></div></div>
+<div id="selectedMemberInfo" class="bg-gray-50 rounded-xl p-4 hidden"><p class="text-sm text-gray-600">العضو المختار:</p><p id="selectedMemberName" class="font-bold text-gray-800"></p><p id="selectedMemberPhone" class="text-sm text-gray-500"></p></div>
+<input type="hidden" id="paymentMemberId">
+<div><label class="block text-sm font-bold text-gray-700 mb-2">نوع الاشتراك *</label><select id="paymentSubscriptionType" required class="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:border-primary-500 focus:ring-4 focus:ring-primary-100 transition bg-white"><option value="">اختر نوع الاشتراك</option><option value="monthly">شهري</option><option value="quarterly">3 أشهر</option><option value="semi-annual">6 أشهر</option><option value="annual">سنوي</option></select></div>
+<div><label class="block text-sm font-bold text-gray-700 mb-2">المبلغ المدفوع (دج) *</label><input type="number" id="paymentAmount" required min="0" class="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:border-primary-500 focus:ring-4 focus:ring-primary-100 transition text-2xl font-bold" placeholder="3000"></div>
+<button type="submit" class="w-full bg-green-600 hover:bg-green-700 text-white py-4 rounded-xl font-bold text-xl transition shadow-lg flex items-center justify-center gap-3"><svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>تأكيد الدفع كاش</button>
+</form>
+</div>
+</div>
+
+<div id="addEmployeeModal" class="modal fixed inset-0 bg-black/50 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+<div class="bg-white rounded-3xl shadow-2xl w-full max-w-lg">
+<div class="p-6 border-b border-gray-100"><div class="flex items-center justify-between"><h3 class="text-xl font-bold text-gray-800">إضافة موظف جديد</h3><button onclick="closeModal('addEmployeeModal')" class="text-gray-400 hover:text-gray-600 p-2"><svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg></button></div></div>
+<form id="addEmployeeForm" class="p-6 space-y-4">
+<div><label class="block text-sm font-bold text-gray-700 mb-2">الاسم الكامل *</label><input type="text" id="empName" required class="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:border-primary-500 focus:ring-4 focus:ring-primary-100 transition" placeholder="أدخل اسم الموظف"></div>
+<div><label class="block text-sm font-bold text-gray-700 mb-2">رقم الهاتف</label><input type="tel" id="empPhone" class="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:border-primary-500 focus:ring-4 focus:ring-primary-100 transition" placeholder="0555123456" dir="ltr"></div>
+<div><label class="block text-sm font-bold text-gray-700 mb-2">الوظيفة *</label><input type="text" id="empRole" required class="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:border-primary-500 focus:ring-4 focus:ring-primary-100 transition" placeholder="موظف استقبال / مدرب / مدير"></div>
+<div><label class="block text-sm font-bold text-gray-700 mb-2">الراتب الشهري (دج) *</label><input type="number" id="empSalary" required min="0" class="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:border-primary-500 focus:ring-4 focus:ring-primary-100 transition" placeholder="30000"></div>
+<div><label class="block text-sm font-bold text-gray-700 mb-2">تاريخ التوظيف</label><input type="date" id="empHireDate" class="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:border-primary-500 focus:ring-4 focus:ring-primary-100 transition"></div>
+<div class="flex gap-3 pt-4"><button type="submit" class="flex-1 bg-primary-600 hover:bg-primary-700 text-white py-3 rounded-xl font-bold text-lg transition shadow-lg">حفظ الموظف</button><button type="button" onclick="closeModal('addEmployeeModal')" class="px-6 py-3 border-2 border-gray-200 rounded-xl font-bold text-lg hover:bg-gray-50 transition">إلغاء</button></div>
+</form>
+</div>
+</div>
+
+<div id="memberDetailsModal" class="modal fixed inset-0 bg-black/50 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+<div class="bg-white rounded-3xl shadow-2xl w-full max-w-lg">
+<div class="p-6 border-b border-gray-100"><div class="flex items-center justify-between"><h3 class="text-xl font-bold text-gray-800">تفاصيل العضو</h3><button onclick="closeModal('memberDetailsModal')" class="text-gray-400 hover:text-gray-600 p-2"><svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg></button></div></div>
+<div id="memberDetailsContent" class="p-6"></div>
+</div>
+</div>
+
+<div id="employeeDetailsModal" class="modal fixed inset-0 bg-black/50 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+<div class="bg-white rounded-3xl shadow-2xl w-full max-w-lg">
+<div class="p-6 border-b border-gray-100"><div class="flex items-center justify-between"><h3 class="text-xl font-bold text-gray-800">تفاصيل الموظف</h3><button onclick="closeModal('employeeDetailsModal')" class="text-gray-400 hover:text-gray-600 p-2"><svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg></button></div></div>
+<div id="employeeDetailsContent" class="p-6"></div>
+</div>
+</div>
+
+<div id="successToast" class="fixed bottom-4 left-4 bg-green-600 text-white px-6 py-3 rounded-xl shadow-lg z-50 hidden items-center gap-2 animate-toast"><svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg><span id="toastMessage">تمت العملية بنجاح</span></div>
+<div id="errorToast" class="fixed bottom-4 left-4 bg-red-600 text-white px-6 py-3 rounded-xl shadow-lg z-50 hidden items-center gap-2 animate-toast"><svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg><span id="errorMessage">حدث خطأ</span></div>
+
+<script>
+// ==================== DataStore ====================
+const DataStore = {
+    members: JSON.parse(localStorage.getItem('gymMembers')) || [],
+    employees: JSON.parse(localStorage.getItem('gymEmployees')) || [],
+    saveMembers() { localStorage.setItem('gymMembers', JSON.stringify(this.members)); },
+    saveEmployees() { localStorage.setItem('gymEmployees', JSON.stringify(this.employees)); },
+    generateId() { return Date.now().toString(36)+Math.random().toString(36).substr(2); },
+
+    addMember(d) {
+        const m = { id:this.generateId(), name:d.name, phone:d.phone, subscriptionStart:d.subscriptionStart, subscriptionEnd:d.subscriptionEnd, subscriptionType:d.subscriptionType, amountPaid:d.amountPaid, status:'active', active:true, createdAt:new Date().toISOString(), lastPayment:new Date().toISOString(), paymentHistory:[{date:new Date().toISOString(), amount:d.amountPaid, type:d.subscriptionType}] };
+        this.members.push(m); this.saveMembers(); return m;
+    },
+    addEmployee(d) {
+        const e = { id:this.generateId(), name:d.name, phone:d.phone||'', role:d.role, salary:d.salary, hireDate:d.hireDate||new Date().toISOString().split('T')[0], active:true, createdAt:new Date().toISOString() };
+        this.employees.push(e); this.saveEmployees(); return e;
+    },
+    updateMember(id,data) { const i=this.members.findIndex(m=>m.id===id); if(i!==-1){this.members[i]={...this.members[i],...data}; this.saveMembers(); return this.members[i];} return null; },
+    updateEmployee(id,data) { const i=this.employees.findIndex(e=>e.id===id); if(i!==-1){this.employees[i]={...this.employees[i],...data}; this.saveEmployees(); return this.employees[i];} return null; },
+    deleteMember(id) { this.members=this.members.filter(m=>m.id!==id); this.saveMembers(); },
+    deleteEmployee(id) { this.employees=this.employees.filter(e=>e.id!==id); this.saveEmployees(); },
+    toggleMemberActive(id) { const m = this.getMemberById(id); if(m){ m.active = !m.active; this.saveMembers(); return m.active; } return null; },
+    getMemberById(id) { return this.members.find(m=>m.id===id); },
+    getEmployeeById(id) { return this.employees.find(e=>e.id===id); },
+    searchMembers(q) { if(!q||q.trim()==='')return[]; const s=q.toLowerCase().trim(); return this.members.filter(m=>m.name.toLowerCase().includes(s)||m.phone.includes(s)); },
+    getMemberStatus(m) { const end=new Date(m.subscriptionEnd); const today=new Date(); today.setHours(0,0,0,0); const days=Math.ceil((end-today)/86400000); if(days<0)return'expired'; if(days<=3)return'expiring'; return'active'; },
+    getStatusLabel(s) { return {active:'نشط',expiring:'يوشك على الانتهاء',expired:'منتهي'}[s]||s; },
+    getSubscriptionTypeLabel(t) { return {monthly:'شهري',quarterly:'3 أشهر','semi-annual':'6 أشهر',annual:'سنوي'}[t]||t; },
+    calculateEndDate(start,type) { const d=new Date(start); switch(type){case'monthly':d.setMonth(d.getMonth()+1);break;case'quarterly':d.setMonth(d.getMonth()+3);break;case'semi-annual':d.setMonth(d.getMonth()+6);break;case'annual':d.setFullYear(d.getFullYear()+1);break} return d.toISOString().split('T')[0]; },
+    getMembersByStatus(s) { return this.members.filter(m=>this.getMemberStatus(m)===s); },
+    getStatistics() { return {all:this.members.length,active:this.getMembersByStatus('active').length,expiring:this.getMembersByStatus('expiring').length,expired:this.getMembersByStatus('expired').length}; },
+    getAllPayments() { let all=[]; this.members.forEach(m=>{m.paymentHistory.forEach(p=>{all.push({...p,memberName:m.name,memberPhone:m.phone,memberId:m.id})})}); return all.sort((a,b)=>new Date(b.date)-new Date(a.date)); },
+    processPayment(id,data) { const m=this.getMemberById(id); if(!m)return null; const end=this.calculateEndDate(new Date().toISOString().split('T')[0],data.subscriptionType); return this.updateMember(id,{subscriptionStart:new Date().toISOString().split('T')[0],subscriptionEnd:end,subscriptionType:data.subscriptionType,amountPaid:data.amount,lastPayment:new Date().toISOString(),status:'active',paymentHistory:[...m.paymentHistory,{date:new Date().toISOString(),amount:data.amount,type:data.subscriptionType}]}); },
+    getTotalRevenue() { return this.members.reduce((sum,m)=>sum+parseFloat(m.amountPaid||0),0); },
+    getMonthlyRevenue() { const n=new Date(); let t=0; this.members.forEach(m=>{m.paymentHistory.forEach(p=>{const d=new Date(p.date); if(d.getMonth()===n.getMonth()&&d.getFullYear()===n.getFullYear())t+=parseFloat(p.amount||0);})}); return t; },
+    getEmployeesStats() { const active=this.employees.filter(e=>e.active).length; const totalSalary=this.employees.reduce((s,e)=>s+parseFloat(e.salary||0),0); return {total:this.employees.length,active,totalSalary}; },
+    formatDate(d) { return new Date(d).toLocaleDateString('ar-DZ',{year:'numeric',month:'long',day:'numeric'}); },
+    formatShortDate(d) { return new Date(d).toLocaleDateString('ar-DZ',{year:'numeric',month:'short',day:'numeric'}); }
+};
+
+const WhatsAppService = {
+    config:{phoneNumber:localStorage.getItem('whatsappNumber')||'',enabled:true},
+    templates:{
+        welcome:(name,end)=>`مرحباً ${name}! 🎉\n\nأهلاً وسهلاً بك في صالتنا الرياضية.\n\n✅ تم تأكيد اشتراكك بنجاح.\n📅 تاريخ انتهاء الاشتراك: ${DataStore.formatDate(end)}.\n\nنتمنى لك تمرين ممتع! 💪\n\nللاستفسار تواصل معنا على هذا الرقم.`,
+        reminder:(name,end,days)=>`تذكير ودي لـ ${name} 📢\n\nاشتراكك في صالتنا الرياضية على وشك الانتهاء!\n📅 تاريخ الانتهاء: ${DataStore.formatDate(end)}.\n⏰ متبقي ${days} أيام فقط.\n\nجديدك لتجديد اشتراكك لمواصلة التمرين! 💪\n\nنتواصل معك قريباً.`,
+        expiry:(name)=>`تنبيه مهم لـ ${name} ⚠️\n\nاشتراكك في صالتنا الرياضية انتهى اليوم!\n\nيرجى تجديد اشتراكك في أقرب وقت لمواصلة التمرين. 💪\n\nنتواصل معك لتأكيد التجديد.`,
+        paymentConfirmation:(name,amount,type,end)=>`تأكيد الدفع 💰\n\nمرحباً ${name}!\n\n✅ تم تسجيل الدفع بنجاح.\n💰 المبلغ: ${amount} دج.\n📋 نوع الاشتراك: ${DataStore.getSubscriptionTypeLabel(type)}.\n📅 تاريخ الانتهاء: ${DataStore.formatDate(end)}.\n\nشكراً لك! 🙏`
+    },
+    sendMessage(phone,msg){let p=phone.replace(/\D/g,'');if(!p.startsWith('213'))p='213'+p;window.open(`https://wa.me/+${p}?text=${encodeURIComponent(msg)}`,'_blank');return{success:true};},
+    sendWelcomeMessage(m){if(this.config.enabled)this.sendMessage(m.phone,this.templates.welcome(m.name,m.subscriptionEnd));},
+    sendReminderMessage(m,d){if(this.config.enabled)this.sendMessage(m.phone,this.templates.reminder(m.name,m.subscriptionEnd,d));},
+    sendExpiryMessage(m){if(this.config.enabled)this.sendMessage(m.phone,this.templates.expiry(m.name));},
+    sendPaymentConfirmation(m,amount,type,end){if(this.config.enabled)this.sendMessage(m.phone,this.templates.paymentConfirmation(m.name,amount,type,end));},
+    saveSettings(num){this.config.phoneNumber=num;localStorage.setItem('whatsappNumber',num);}
+};
+
+let currentFilter='all'; let searchDebounce=null;
+
+document.addEventListener('DOMContentLoaded',()=>{
+    setCurrentDate();
+    document.getElementById('subscriptionStart').value=new Date().toISOString().split('T')[0];
+    document.getElementById('empHireDate').value=new Date().toISOString().split('T')[0];
+    document.getElementById('addMemberForm').addEventListener('submit',handleAddMember);
+    document.getElementById('paymentForm').addEventListener('submit',handlePayment);
+    document.getElementById('addEmployeeForm').addEventListener('submit',handleAddEmployee);
+    document.getElementById('subscriptionType').addEventListener('change',calcEndDate);
+    document.getElementById('subscriptionStart').addEventListener('change',calcEndDate);
+    const saved=localStorage.getItem('whatsappNumber');
+    if(saved)document.getElementById('settingsWhatsappNumber').value=saved;
+    if(DataStore.members.length===0&&DataStore.employees.length===0)addSampleData();
+    refreshAll();
+});
+
+function refreshAll(){ loadMembers(); updateStatistics(); updatePaymentsTab(); updateReports(); updateSettingsTab(); loadAlerts(); loadEmployees(); }
+
+function setCurrentDate(){document.getElementById('currentDate').textContent=new Date().toLocaleDateString('ar-DZ',{weekday:'long',year:'numeric',month:'long',day:'numeric'});}
+
+function switchTab(tab){
+    document.querySelectorAll('.tab-btn').forEach(b=>{b.classList.remove('active');if(b.dataset.tab===tab)b.classList.add('active');});
+    document.querySelectorAll('.tab-content').forEach(c=>c.classList.remove('active'));
+    document.getElementById('tab-'+tab).classList.add('active');
+    if(tab==='payments')updatePaymentsTab();
+    if(tab==='reports')updateReports();
+    if(tab==='settings')updateSettingsTab();
+    if(tab==='employees')loadEmployees();
+    if(tab==='dashboard'){loadAlerts();updateStatistics();}
+}
+
+function calcEndDate(){const s=document.getElementById('subscriptionStart').value;const t=document.getElementById('subscriptionType').value;if(s&&t)document.getElementById('subscriptionEnd').value=DataStore.calculateEndDate(s,t);}
+
+function handleAddMember(e){e.preventDefault();const d={name:document.getElementById('memberName').value,phone:document.getElementById('memberPhone').value,subscriptionStart:document.getElementById('subscriptionStart').value,subscriptionType:document.getElementById('subscriptionType').value,amountPaid:parseFloat(document.getElementById('amountPaid').value),subscriptionEnd:document.getElementById('subscriptionEnd').value};DataStore.addMember(d);WhatsAppService.sendWelcomeMessage(d);showToast('تمت إضافة العضو بنجاح');document.getElementById('addMemberForm').reset();closeModal('addMemberModal');refreshAll();}
+
+function handlePayment(e){e.preventDefault();const id=document.getElementById('paymentMemberId').value;const data={subscriptionType:document.getElementById('paymentSubscriptionType').value,amount:parseFloat(document.getElementById('paymentAmount').value)};if(!id){showError('يرجى اختيار عضو أولاً');return;}const m=DataStore.processPayment(id,data);if(m){WhatsAppService.sendPaymentConfirmation(m,data.amount,data.subscriptionType,m.subscriptionEnd);showToast('تم تسجيل الدفع بنجاح');document.getElementById('paymentForm').reset();document.getElementById('selectedMemberInfo').classList.add('hidden');document.getElementById('paymentSearchResults').classList.add('hidden');closeModal('paymentModal');refreshAll();}else showError('حدث خطأ أثناء تسجيل الدفع');}
+
+function handleAddEmployee(e){e.preventDefault();const d={name:document.getElementById('empName').value,phone:document.getElementById('empPhone').value,role:document.getElementById('empRole').value,salary:parseFloat(document.getElementById('empSalary').value),hireDate:document.getElementById('empHireDate').value};DataStore.addEmployee(d);showToast('تمت إضافة الموظف بنجاح');document.getElementById('addEmployeeForm').reset();closeModal('addEmployeeModal');refreshAll();}
+
+function searchMembers(q){
+    clearTimeout(searchDebounce);
+    searchDebounce=setTimeout(()=>{
+        const box=document.getElementById('searchResults'); const cont=document.getElementById('searchResultsContent');
+        if(!q||q.trim()===''){box.classList.add('hidden');return;}
+        const r=DataStore.searchMembers(q);
+        if(r.length===0)cont.innerHTML='<div class="text-center py-8 text-gray-500"><p class="text-lg">لم يتم العثور على نتائج</p></div>';
+        else cont.innerHTML=r.map(m=>{const st=DataStore.getMemberStatus(m);return`<div class="flex items-center justify-between p-4 bg-gray-50 rounded-xl hover:bg-gray-100 transition cursor-pointer" onclick="showMemberDetails('${m.id}')"><div class="flex items-center gap-4"><div class="w-12 h-12 bg-primary-100 rounded-full flex items-center justify-center"><span class="text-primary-700 font-bold text-lg">${m.name.charAt(0)}</span></div><div><h4 class="font-bold text-gray-800">${m.name}</h4><p class="text-sm text-gray-500">${m.phone}</p></div></div><div class="text-left"><span class="status-badge ${st}">${DataStore.getStatusLabel(st)}</span><p class="text-xs text-gray-500 mt-1">انتهاء: ${DataStore.formatDate(m.subscriptionEnd)}</p></div></div>`;}).join('');
+        box.classList.remove('hidden');
+    },300);
+}
+
+function searchForPayment(q){const box=document.getElementById('paymentSearchResults');if(!q||q.trim()===''){box.classList.add('hidden');return;}const r=DataStore.searchMembers(q);box.innerHTML=r.length===0?'<div class="p-4 text-center text-gray-500">لا توجد نتائج</div>':r.slice(0,5).map(m=>`<div class="search-result-item" onclick="selectMemberForPayment('${m.id}')"><div class="flex items-center justify-between"><div><p class="font-bold text-gray-800">${m.name}</p><p class="text-sm text-gray-500">${m.phone}</p></div><span class="status-badge ${DataStore.getMemberStatus(m)}">${DataStore.getStatusLabel(DataStore.getMemberStatus(m))}</span></div></div>`).join('');box.classList.remove('hidden');}
+
+function selectMemberForPayment(id){const m=DataStore.getMemberById(id);if(m){document.getElementById('paymentMemberId').value=id;document.getElementById('selectedMemberName').textContent=m.name;document.getElementById('selectedMemberPhone').textContent=m.phone;document.getElementById('selectedMemberInfo').classList.remove('hidden');document.getElementById('paymentSearchResults').classList.add('hidden');document.getElementById('paymentSearchInput').value=m.name;}}
+
+function showMemberDetails(id){
+    const m=DataStore.getMemberById(id);if(!m)return;const st=DataStore.getMemberStatus(m);
+    document.getElementById('memberDetailsContent').innerHTML=`<div class="space-y-4"><div class="flex items-center gap-4 mb-6"><div class="w-20 h-20 bg-primary-100 rounded-full flex items-center justify-center"><span class="text-primary-700 font-bold text-3xl">${m.name.charAt(0)}</span></div><div><h4 class="text-xl font-bold text-gray-800">${m.name}</h4><p class="text-gray-500">${m.phone}</p><span class="status-badge ${st}">${DataStore.getStatusLabel(st)}</span></div></div><div class="flex gap-2 pt-4"><button onclick="toggleMemberActive('${m.id}')" class="flex-1 ${m.active?"bg-orange-500 hover:bg-orange-600":"bg-green-500 hover:bg-green-600"} text-white py-3 rounded-xl font-bold transition">${m.active?"إيقاف العضو":"تفعيل العضو"}</button></div><div class="grid grid-cols-2 gap-4"><div class="bg-gray-50 p-4 rounded-xl"><p class="text-sm text-gray-500">تاريخ بدء الاشتراك</p><p class="font-bold text-gray-800">${DataStore.formatDate(m.subscriptionStart)}</p></div><div class="bg-gray-50 p-4 rounded-xl"><p class="text-sm text-gray-500">تاريخ الانتهاء</p><p class="font-bold text-gray-800">${DataStore.formatDate(m.subscriptionEnd)}</p></div><div class="bg-gray-50 p-4 rounded-xl"><p class="text-sm text-gray-500">نوع الاشتراك</p><p class="font-bold text-gray-800">${DataStore.getSubscriptionTypeLabel(m.subscriptionType)}</p></div><div class="bg-gray-50 p-4 rounded-xl"><p class="text-sm text-gray-500">المبلغ المدفوع</p><p class="font-bold text-gray-800">${m.amountPaid} دج</p></div></div><div class="flex gap-2 pt-4"><button onclick="sendWhatsAppReminder('${m.id}')" class="flex-1 bg-green-500 hover:bg-green-600 text-white py-3 rounded-xl font-bold transition flex items-center justify-center gap-2"><svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>إرسال تذكير</button><button onclick="processPaymentForMember('${m.id}')" class="flex-1 bg-primary-500 hover:bg-primary-600 text-white py-3 rounded-xl font-bold transition flex items-center justify-center gap-2"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"/></svg>تسجيل دفع</button></div><button onclick="deleteMember('${m.id}')" class="w-full bg-red-500 hover:bg-red-600 text-white py-3 rounded-xl font-bold transition mt-2">حذف العضو</button></div>`;
+    openModal('memberDetailsModal');
+}
+function processPaymentForMember(id){closeModal('memberDetailsModal');const m=DataStore.getMemberById(id);document.getElementById('paymentMemberId').value=id;document.getElementById('selectedMemberName').textContent=m.name;document.getElementById('selectedMemberPhone').textContent=m.phone;document.getElementById('selectedMemberInfo').classList.remove('hidden');openModal('paymentModal');}
+function sendWhatsAppReminder(id){const m=DataStore.getMemberById(id);if(m){WhatsAppService.sendReminderMessage(m,3);showToast('تم فتح واتساب لإرسال التذكير');}}
+function deleteMember(id){if(confirm('هل أنت متأكد من حذف هذا العضو؟')){DataStore.deleteMember(id);closeModal('memberDetailsModal');showToast('تم حذف العضو بنجاح');refreshAll();}}
+function toggleMemberActive(id){const m=DataStore.getMemberById(id);if(m){const wasActive=m.active;DataStore.toggleMemberActive(id);showToast(wasActive?'تم إيقاف العضو':'تم تفعيل العضو');closeModal('memberDetailsModal');refreshAll();}}
+function deleteExpiredMembers(){const expired=DataStore.members.filter(m=>DataStore.getMemberStatus(m)==='expired');if(expired.length===0){showToast('لا يوجد أعضاء منتهيين');return;}if(confirm('هل أنت متأكد من حذف '+expired.length+' عضو منتهي؟')){expired.forEach(m=>DataStore.deleteMember(m.id));showToast('تم حذف '+expired.length+' عضو منتهي');refreshAll();}}
+
+function loadMembers(){
+    const c=document.getElementById('membersList'); let list=DataStore.members;
+    if(currentFilter!=='all')list=list.filter(m=>DataStore.getMemberStatus(m)===currentFilter);
+    document.getElementById('memberCount').textContent='('+list.length+')';
+    if(list.length===0){c.innerHTML='<div class="col-span-full text-center py-12"><p class="text-xl text-gray-500">لا يوجد أعضاء</p><p class="text-gray-400">ابدأ بإضافة عضو جديد</p></div>';return;}
+    c.innerHTML=list.map(m=>{const st=DataStore.getMemberStatus(m);return`<div class="member-card status-${st}${m.active?"":" member-inactive"} bg-white rounded-xl shadow-md p-5 cursor-pointer" onclick="showMemberDetails('${m.id}')"><div class="flex items-start justify-between mb-4"><div class="flex items-center gap-3"><div class="w-14 h-14 bg-primary-100 rounded-full flex items-center justify-center"><span class="text-primary-700 font-bold text-xl">${m.name.charAt(0)}</span></div><div><h4 class="font-bold text-gray-800 text-lg">${m.name}</h4><p class="text-gray-500 text-sm">${m.phone}</p></div></div><span class="status-badge ${st}">${DataStore.getStatusLabel(st)}</span></div><div class="grid grid-cols-2 gap-3 text-sm"><div class="bg-gray-50 p-3 rounded-lg"><p class="text-gray-500 text-xs">نوع الاشتراك</p><p class="font-bold text-gray-700">${DataStore.getSubscriptionTypeLabel(m.subscriptionType)}</p></div><div class="bg-gray-50 p-3 rounded-lg"><p class="text-gray-500 text-xs">المبلغ</p><p class="font-bold text-gray-700">${m.amountPaid} دج</p></div></div><div class="mt-4 pt-4 border-t border-gray-100"><div class="flex items-center justify-between text-sm"><span class="text-gray-500">تاريخ الانتهاء</span><span class="font-bold ${st==='expired'?'text-red-600':st==='expiring'?'text-orange-500':'text-green-600'}">${DataStore.formatDate(m.subscriptionEnd)}</span></div>${st==='expired'?`<div class="mt-3"><button onclick="event.stopPropagation();processPaymentForMember('${m.id}')" class="w-full bg-green-500 hover:bg-green-600 text-white py-2 rounded-lg text-sm font-bold transition flex items-center justify-center gap-2"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>تمديد</button></div>`:""}</div></div>`;}).join('');
+}
+
+function filterMembers(f){currentFilter=f;document.querySelectorAll('.filter-btn').forEach(b=>{b.classList.remove('active');if(b.dataset.filter===f)b.classList.add('active');});loadMembers();}
+
+function loadEmployees(){
+    const c=document.getElementById('employeesList'); const list=DataStore.employees;
+    const stats=DataStore.getEmployeesStats();
+    document.getElementById('empTotal').textContent=stats.total;
+    document.getElementById('empTotalSalary').textContent=stats.totalSalary.toLocaleString()+' دج';
+    document.getElementById('empActive').textContent=stats.active;
+    if(list.length===0){c.innerHTML='<div class="col-span-full text-center py-12"><p class="text-xl text-gray-500">لا يوجد موظفين</p><p class="text-gray-400">أضف موظفاً جديداً</p></div>';return;}
+    c.innerHTML=list.map(e=>`<div class="employee-card bg-white rounded-xl shadow-md p-5 cursor-pointer" onclick="showEmployeeDetails('${e.id}')"><div class="flex items-start justify-between mb-4"><div class="flex items-center gap-3"><div class="w-14 h-14 bg-primary-100 rounded-full flex items-center justify-center"><span class="text-primary-700 font-bold text-xl">${e.name.charAt(0)}</span></div><div><h4 class="font-bold text-gray-800 text-lg">${e.name}</h4><p class="text-gray-500 text-sm">${e.role}</p></div></div><span class="${e.active?'emp-active':'emp-inactive'} px-3 py-1 rounded-full text-xs font-bold">${e.active?'نشط':'غير نشط'}</span></div><div class="grid grid-cols-2 gap-3 text-sm"><div class="bg-gray-50 p-3 rounded-lg"><p class="text-gray-500 text-xs">الراتب</p><p class="font-bold text-green-600">${parseFloat(e.salary).toLocaleString()} دج</p></div><div class="bg-gray-50 p-3 rounded-lg"><p class="text-gray-500 text-xs">تاريخ التوظيف</p><p class="font-bold text-gray-700">${DataStore.formatShortDate(e.hireDate)}</p></div></div></div>`).join('');
+}
+
+function showEmployeeDetails(id){
+    const e=DataStore.getEmployeeById(id);if(!e)return;
+    document.getElementById('employeeDetailsContent').innerHTML=`<div class="space-y-4"><div class="flex items-center gap-4 mb-6"><div class="w-20 h-20 bg-primary-100 rounded-full flex items-center justify-center"><span class="text-primary-700 font-bold text-3xl">${e.name.charAt(0)}</span></div><div><h4 class="text-xl font-bold text-gray-800">${e.name}</h4><p class="text-gray-500">${e.role}</p><span class="${e.active?'emp-active':'emp-inactive'} px-3 py-1 rounded-full text-xs font-bold">${e.active?'نشط':'غير نشط'}</span></div></div><div class="grid grid-cols-2 gap-4"><div class="bg-gray-50 p-4 rounded-xl"><p class="text-sm text-gray-500">رقم الهاتف</p><p class="font-bold text-gray-800">${e.phone||'-'}</p></div><div class="bg-gray-50 p-4 rounded-xl"><p class="text-sm text-gray-500">الراتب الشهري</p><p class="font-bold text-green-600">${parseFloat(e.salary).toLocaleString()} دج</p></div><div class="bg-gray-50 p-4 rounded-xl"><p class="text-sm text-gray-500">تاريخ التوظيف</p><p class="font-bold text-gray-800">${DataStore.formatDate(e.hireDate)}</p></div></div><div class="flex gap-2 pt-4"><button onclick="toggleEmployeeStatus('${e.id}')" class="flex-1 ${e.active?'bg-orange-500 hover:bg-orange-600':'bg-green-500 hover:bg-green-600'} text-white py-3 rounded-xl font-bold transition">${e.active?'إيقاف الموظف':'تفعيل الموظف'}</button><button onclick="deleteEmployee('${e.id}')" class="flex-1 bg-red-500 hover:bg-red-600 text-white py-3 rounded-xl font-bold transition">حذف الموظف</button></div></div>`;
+    openModal('employeeDetailsModal');
+}
+function toggleEmployeeStatus(id){const e=DataStore.getEmployeeById(id);if(e){DataStore.updateEmployee(id,{active:!e.active});showToast('تم تغيير حالة الموظف');closeModal('employeeDetailsModal');refreshAll();}}
+function deleteEmployee(id){if(confirm('هل أنت متأكد من حذف هذا الموظف؟')){DataStore.deleteEmployee(id);closeModal('employeeDetailsModal');showToast('تم حذف الموظف');refreshAll();}}
+
+function updateStatistics(){
+    const s=DataStore.getStatistics();
+    const inactiveCount=DataStore.members.filter(m=>!m.active).length;
+    document.getElementById('totalMembers').textContent=s.all; document.getElementById('activeMembers').textContent=s.active; document.getElementById('expiringMembers').textContent=s.expiring; document.getElementById('expiredMembers').textContent=s.expired;
+    document.getElementById('totalRevenue').textContent=DataStore.getTotalRevenue().toLocaleString()+' دج'; document.getElementById('monthlyRevenue').textContent=DataStore.getMonthlyRevenue().toLocaleString()+' دج';
+    const avg=s.all>0?Math.round(DataStore.getTotalRevenue()/s.all):0; document.getElementById('avgSubscription').textContent=avg.toLocaleString()+' دج';
+    const counts={};DataStore.members.forEach(m=>{counts[m.subscriptionType]=(counts[m.subscriptionType]||0)+1});const most=Object.entries(counts).sort((a,b)=>b[1]-a[1]);document.getElementById('mostPopularPlan').textContent=most.length>0?DataStore.getSubscriptionTypeLabel(most[0][0]):'-';
+}
+
+function updatePaymentsTab(){
+    const all=DataStore.getAllPayments();
+    document.getElementById('payTotalRevenue').textContent=DataStore.getTotalRevenue().toLocaleString()+' دج'; document.getElementById('payTotalCount').textContent=all.length; document.getElementById('payLastAmount').textContent=(all.length>0?all[0].amount:0).toLocaleString()+' دج';
+    const t=document.getElementById('paymentsHistory');
+    if(all.length===0){t.innerHTML='<p class="text-gray-500 text-center py-8">لا توجد مدفوعات بعد</p>';return;}
+    t.innerHTML='<div class="overflow-x-auto"><table class="w-full text-right min-w-[500px]"><thead><tr class="border-b-2 border-gray-200"><th class="py-3 px-4 font-bold text-gray-700">التاريخ</th><th class="py-3 px-4 font-bold text-gray-700">العضو</th><th class="py-3 px-4 font-bold text-gray-700">الهاتف</th><th class="py-3 px-4 font-bold text-gray-700">النوع</th><th class="py-3 px-4 font-bold text-gray-700">المبلغ</th></tr></thead><tbody>'+all.slice(0,50).map(p=>'<tr class="border-b border-gray-100 hover:bg-gray-50"><td class="py-3 px-4 text-gray-600">'+DataStore.formatShortDate(p.date)+'</td><td class="py-3 px-4 font-bold text-gray-800">'+p.memberName+'</td><td class="py-3 px-4 text-gray-500">'+p.memberPhone+'</td><td class="py-3 px-4"><span class="status-badge active">'+DataStore.getSubscriptionTypeLabel(p.type)+'</span></td><td class="py-3 px-4 font-bold text-green-600">'+p.amount+' دج</td></tr>').join('')+'</tbody></table></div>';
+}
+
+function updateReports(){
+    const subs={monthly:0,quarterly:0,'semi-annual':0,annual:0}; DataStore.members.forEach(m=>{subs[m.subscriptionType]=(subs[m.subscriptionType]||0)+1}); const total=DataStore.members.length||1;
+    document.getElementById('subscriptionChart').innerHTML=Object.entries(subs).map(([k,v])=>'<div><div class="flex justify-between text-sm mb-1"><span class="font-bold text-gray-700">'+DataStore.getSubscriptionTypeLabel(k)+'</span><span class="text-gray-500">'+v+' عضو ('+Math.round(v/total*100)+'%)</span></div><div class="w-full bg-gray-200 rounded-full h-3"><div class="bg-primary-500 h-3 rounded-full transition-all" style="width:'+(v/total*100)+'%"></div></div></div>').join('');
+    const statuses={active:DataStore.getMembersByStatus('active').length,expiring:DataStore.getMembersByStatus('expiring').length,expired:DataStore.getMembersByStatus('expired').length}; const stotal=DataStore.members.length||1;
+    document.getElementById('statusChart').innerHTML=Object.entries(statuses).map(([k,v])=>{const cl={active:'green-500',expiring:'orange-500',expired:'red-500'};const lb={active:'نشط',expiring:'يوشك',expired:'منتهي'};return'<div><div class="flex justify-between text-sm mb-1"><span class="font-bold text-gray-700">'+lb[k]+'</span><span class="text-gray-500">'+v+' عضو ('+Math.round(v/stotal*100)+'%)</span></div><div class="w-full bg-gray-200 rounded-full h-3"><div class="bg-'+cl[k]+' h-3 rounded-full transition-all" style="width:'+(v/stotal*100)+'%"></div></div></div>';}).join('');
+    const expiring=DataStore.getMembersByStatus('expiring'); const expEl=document.getElementById('expiringSoonList');
+    if(expiring.length===0)expEl.innerHTML='<p class="text-gray-500 text-center py-4">لا يوجد أعضاء يوشكون على الانتهاء</p>'; else expEl.innerHTML=expiring.map(m=>'<div class="flex items-center justify-between p-3 bg-orange-50 rounded-xl"><div><p class="font-bold text-gray-800">'+m.name+'</p><p class="text-sm text-gray-500">'+m.phone+'</p></div><div class="text-left"><p class="font-bold text-orange-500">'+DataStore.formatDate(m.subscriptionEnd)+'</p></div></div>').join('');
+    const allP=DataStore.getAllPayments().slice(0,10); const topP=document.getElementById('topPayments');
+    if(allP.length===0)topP.innerHTML='<p class="text-gray-500 text-center py-4">لا توجد مدفوعات</p>'; else topP.innerHTML=allP.map(p=>'<div class="flex items-center justify-between p-3 bg-gray-50 rounded-xl"><div><p class="font-bold text-gray-800">'+p.memberName+'</p><p class="text-sm text-gray-500">'+DataStore.formatShortDate(p.date)+'</p></div><p class="font-bold text-green-600">'+p.amount+' دج</p></div>').join('');
+}
+
+function updateSettingsTab(){document.getElementById('settingsMemberCount').textContent=DataStore.members.length;const size=new Blob([localStorage.getItem('gymMembers')||'']).size;document.getElementById('settingsDataSize').textContent=(size/1024).toFixed(1)+' KB';}
+
+function loadAlerts(){
+    const box=document.getElementById('alertsList'); const expiring=DataStore.getMembersByStatus('expiring'); const expired=DataStore.getMembersByStatus('expired'); const alerts=[];
+    expiring.forEach(m=>{alerts.push({type:'warning',text:m.name+' - يوشك الاشتراك على الانتهاء ('+DataStore.formatDate(m.subscriptionEnd)+')'})});
+    expired.forEach(m=>{alerts.push({type:'danger',text:m.name+' - انتهى اشتراكه في '+DataStore.formatDate(m.subscriptionEnd)})});
+    if(alerts.length===0)box.innerHTML='<p class="text-gray-500 text-center py-4">لا توجد تنبيهات</p>'; else box.innerHTML=alerts.slice(0,10).map(a=>'<div class="flex items-start gap-3 p-3 '+(a.type==='danger'?'bg-red-50':'bg-orange-50')+' rounded-xl"><span class="w-3 h-3 mt-1 rounded-full '+(a.type==='danger'?'bg-red-500':'bg-orange-500')+'"></span><p class="text-sm '+(a.type==='danger'?'text-red-700':'text-orange-700')+'">'+a.text+'</p></div>').join('');
+}
+
+function printReport(type){
+    const w=window.open('','_blank');
+    const title=type==='members'?'تقرير الأعضاء':type==='payments'?'تقرير المدفوعات':'التقرير الكامل - صالة الجيم';
+    const now=new Date().toLocaleDateString('ar-DZ',{year:'numeric',month:'long',day:'numeric',hour:'2-digit',minute:'2-digit'});
+    let html='<html dir="rtl"><head><meta charset="UTF-8"><title>'+title+'</title><link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;600;700;800&display=swap" rel="stylesheet"><style>body{font-family:"Cairo",sans-serif;padding:40px;color:#333;direction:rtl}*{box-sizing:border-box}h1{color:#0369a1;border-bottom:3px solid #0ea5e9;padding-bottom:10px}h2{color:#075985;margin-top:30px}table{width:100%;border-collapse:collapse;margin:15px 0}th{background:#0ea5e9;color:white;padding:10px 12px;text-align:right}td{padding:8px 12px;border-bottom:1px solid #e5e7eb}tr:nth-child(even){background:#f8fafc}.header{text-align:center;margin-bottom:30px}.header p{color:#64748b;margin:5px 0}.stats{display:flex;gap:15px;flex-wrap:wrap;margin:20px 0}.stat-box{background:#f0f9ff;border:1px solid #bae6fd;border-radius:10px;padding:15px 25px;text-align:center;flex:1;min-width:150px}.stat-box h3{font-size:14px;color:#64748b;margin:0 0 5px}.stat-box p{font-size:22px;font-weight:700;color:#0369a1;margin:0}.footer{text-align:center;margin-top:40px;padding-top:20px;border-top:1px solid #e5e7eb;color:#94a3b8;font-size:14px}.badge{display:inline-block;padding:2px 10px;border-radius:10px;font-size:12px}</style></head><body><div class="header"><h1>'+title+'</h1><p>تاريخ التقرير: '+now+'</p></div>';
+
+    if(type==='full'||type==='members'){
+        html+='<h2>إحصائيات عامة</h2><div class="stats">';
+        const s=DataStore.getStatistics(); const rev=DataStore.getTotalRevenue();
+        html+='<div class="stat-box"><h3>إجمالي الأعضاء</h3><p>'+s.all+'</p></div>';
+        html+='<div class="stat-box"><h3>أعضاء نشطون</h3><p>'+s.active+'</p></div>';
+        html+='<div class="stat-box"><h3>يوشك على الانتهاء</h3><p>'+s.expiring+'</p></div>';
+        html+='<div class="stat-box"><h3>منتهية</h3><p>'+s.expired+'</p></div>';
+        html+='<div class="stat-box"><h3>إجمالي الإيرادات</h3><p>'+rev.toLocaleString()+' دج</p></div>';
+        html+='</div>';
+        html+='<h2>قائمة الأعضاء</h2><table><thead><tr><th>الاسم</th><th>الهاتف</th><th>نوع الاشتراك</th><th>المبلغ</th><th>تاريخ البدء</th><th>تاريخ الانتهاء</th><th>الحالة</th></tr></thead><tbody>';
+        DataStore.members.forEach(m=>{const st=DataStore.getMemberStatus(m);const cl=st==='active'?'#16a34a;background:#dcfce7':st==='expiring'?'#ea580c;background:#ffedd5':'#dc2626;background:#fee2e2';html+='<tr><td>'+m.name+'</td><td>'+m.phone+'</td><td>'+DataStore.getSubscriptionTypeLabel(m.subscriptionType)+'</td><td>'+m.amountPaid+' دج</td><td>'+DataStore.formatShortDate(m.subscriptionStart)+'</td><td>'+DataStore.formatShortDate(m.subscriptionEnd)+'</td><td><span class="badge" style="color:'+cl+'">'+DataStore.getStatusLabel(st)+'</span></td></tr>';});
+        html+='</tbody></table>';
+    }
+
+    if(type==='full'||type==='payments'){
+        html+='<h2>سجل المدفوعات</h2><table><thead><tr><th>التاريخ</th><th>العضو</th><th>الهاتف</th><th>النوع</th><th>المبلغ</th></tr></thead><tbody>';
+        const all=DataStore.getAllPayments();
+        if(all.length===0)html+='<tr><td colspan="5" style="text-align:center;color:#94a3b8">لا توجد مدفوعات</td></tr>';
+        else all.forEach(p=>{html+='<tr><td>'+DataStore.formatShortDate(p.date)+'</td><td>'+p.memberName+'</td><td>'+p.memberPhone+'</td><td>'+DataStore.getSubscriptionTypeLabel(p.type)+'</td><td>'+p.amount+' دج</td></tr>';});
+        html+='</tbody></table><p style="font-size:18px;font-weight:700;color:#16a34a">المجموع: '+DataStore.getTotalRevenue().toLocaleString()+' دج</p>';
+    }
+
+    if(type==='full'){
+        html+='<h2>قائمة الموظفين</h2><table><thead><tr><th>الاسم</th><th>الوظيفة</th><th>الهاتف</th><th>الراتب</th><th>تاريخ التوظيف</th><th>الحالة</th></tr></thead><tbody>';
+        DataStore.employees.forEach(e=>{html+='<tr><td>'+e.name+'</td><td>'+e.role+'</td><td>'+(e.phone||'-')+'</td><td>'+parseFloat(e.salary).toLocaleString()+' دج</td><td>'+DataStore.formatShortDate(e.hireDate)+'</td><td>'+(e.active?'نشط':'غير نشط')+'</td></tr>';});
+        html+='</tbody></table></div>';
+    }
+
+    html+='<div class="footer">تم إنشاء هذا التقرير بواسطة نظام صالة الجيم لإدارة القاعات الرياضية &copy; '+new Date().getFullYear()+'</div></body></html>';
+    w.document.write(html);
+    w.document.close();
+    w.print();
+}
+
+function openModal(id){document.getElementById(id).classList.remove('hidden');document.getElementById(id).classList.add('flex');document.body.style.overflow='hidden';}
+function closeModal(id){document.getElementById(id).classList.add('hidden');document.getElementById(id).classList.remove('flex');document.body.style.overflow='auto';}
+function showToast(msg){const t=document.getElementById('successToast');document.getElementById('toastMessage').textContent=msg;t.classList.remove('hidden');t.classList.add('flex');setTimeout(()=>{t.classList.add('hidden');t.classList.remove('flex');},3000);}
+function showError(msg){const t=document.getElementById('errorToast');document.getElementById('errorMessage').textContent=msg;t.classList.remove('hidden');t.classList.add('flex');setTimeout(()=>{t.classList.add('hidden');t.classList.remove('flex');},3000);}
+function saveWhatsAppSettings(){WhatsAppService.saveSettings(document.getElementById('settingsWhatsappNumber').value);showToast('تم حفظ إعدادات الواتساب');}
+
+function addSampleData(){
+    const ms=[{name:'أحمد بن محمد',phone:'0555123456',subscriptionStart:new Date().toISOString().split('T')[0],subscriptionType:'monthly',amountPaid:3000},{name:'فاطمة الزهراء',phone:'0661234567',subscriptionStart:new Date(Date.now()-15*86400000).toISOString().split('T')[0],subscriptionType:'quarterly',amountPaid:8000},{name:'يوسف العلوي',phone:'0770123456',subscriptionStart:new Date(Date.now()-45*86400000).toISOString().split('T')[0],subscriptionType:'monthly',amountPaid:3000},{name:'مريم بنت أحمد',phone:'0540123456',subscriptionStart:new Date(Date.now()-5*86400000).toISOString().split('T')[0],subscriptionType:'annual',amountPaid:30000},{name:'خالد السعدي',phone:'0670123456',subscriptionStart:new Date(Date.now()-60*86400000).toISOString().split('T')[0],subscriptionType:'monthly',amountPaid:3000},{name:'نور الهدى',phone:'0798123456',subscriptionStart:new Date(Date.now()-2*86400000).toISOString().split('T')[0],subscriptionType:'semi-annual',amountPaid:15000}];
+    ms.forEach(m=>DataStore.addMember({...m,subscriptionEnd:DataStore.calculateEndDate(m.subscriptionStart,m.subscriptionType)}));
+    const es=[{name:'سارة بنت محمد',phone:'0555987654',role:'مدربة',salary:50000},{name:'علي بن حسن',phone:'0665987654',role:'موظف استقبال',salary:30000},{name:'كريم بن عمر',phone:'0775987654',role:'مدرب لياقة',salary:45000}];
+    es.forEach(e=>DataStore.addEmployee(e));
+    refreshAll();
+}
+
+document.addEventListener('click',e=>{if(e.target.classList.contains('modal')){e.target.classList.add('hidden');e.target.classList.remove('flex');document.body.style.overflow='auto';}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelectorAll('.modal').forEach(m=>{if(!m.classList.contains('hidden')){m.classList.add('hidden');m.classList.remove('flex');document.body.style.overflow='auto';}});if(e.ctrlKey&&e.key==='k'){e.preventDefault();document.getElementById('searchInput').focus();}});
+</script>
+</body>
+</html>
